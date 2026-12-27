@@ -316,6 +316,7 @@ fun TvMiniPlayer(
             viewModel.syncMembersToAdd(players, queueId, target.playerId)
         }
         val canAdd = !additions.isNullOrEmpty()
+        val canRemove = viewModel.syncMembersToRemove(players, queueId, target.playerId).isNotEmpty()
         val queueUnchanged = sourceQueueId == queueId
         val trackId = queue?.currentItem?.takeIf { it.duration > 0 }?.queueItemId
         val canRestart = !canAdd && additions == null && trackId != null &&
@@ -361,10 +362,17 @@ fun TvMiniPlayer(
                             modifier = if (canAdd) Modifier.focusRequester(actionFocus) else Modifier,
                         ) { Text("Add to playback") }
                     }
+                    if (canRemove) {
+                        Button(
+                            onClick = { runPlaybackAction { viewModel.removeSyncedPlayback(queueId, target.playerId) } },
+                            enabled = !playbackActionInProgress && queueUnchanged,
+                            modifier = Modifier.focusRequester(actionFocus),
+                        ) { Text("Remove from playback") }
+                    }
                     Button(
                         onClick = { runPlaybackAction { viewModel.moveQueue(queueId, target.playerId) } },
                         enabled = !playbackActionInProgress && queueUnchanged,
-                        modifier = if (!canAdd && !canRestart) Modifier.focusRequester(actionFocus) else Modifier,
+                        modifier = if (!canAdd && !canRestart && !canRemove) Modifier.focusRequester(actionFocus) else Modifier,
                     ) { Text("Move playback here") }
                     Button(
                         onClick = {

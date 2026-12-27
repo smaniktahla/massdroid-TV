@@ -135,6 +135,41 @@ class TvMiniPlayerViewModel @Inject constructor(
         else "Couldn't confirm that $targetName joined. Check the speaker list."
     }
 
+    /** Outputs of [targetId] that currently sit in [sourceId]'s sync group and may leave it. */
+    fun syncMembersToRemove(players: List<Player>, sourceId: String, targetId: String): List<String> {
+        val byId = players.associateBy { it.playerId }
+        val source = byId[sourceId] ?: return emptyList()
+        val target = byId[targetId] ?: return emptyList()
+        if ("set_members" !in source.supportedFeatures) return emptyList()
+        val permanent = source.staticGroupMembers.toSet()
+        return outputMembers(target).filter {
+            it != sourceId && it in source.groupChilds && it !in permanent
+        }
+    }
+
+    suspend fun removeSyncedPlayback(sourceId: String, targetId: String): String {
+        val currentPlayers = playerRepository.players.value
+        val removals = syncMembersToRemove(currentPlayers, sourceId, targetId)
+        if (removals.isEmpty()) return "That speaker isn't part of this playback."
+        val targetName = currentPlayers.firstOrNull { it.playerId == targetId }?.displayName ?: "Speaker"
+        try {
+            playerRepository.setGroupMembers(sourceId, addIds = null, removeIds = removals)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Log.w(TAG, "Couldn't remove speaker from the active queue", error)
+            return "Couldn't remove $targetName. Check the speaker list."
+        }
+        val confirmed = withTimeoutOrNull(5_000) {
+            playerRepository.players.first { updated ->
+                val members = updated.firstOrNull { it.playerId == sourceId }?.groupChilds.orEmpty()
+                removals.none { it in members }
+            }
+        }
+        return if (confirmed != null) "Removed $targetName from playback"
+        else "Couldn't confirm that $targetName left. Check the speaker list."
+    }
+
     private fun outputMembers(player: Player): Set<String> {
         val children = (player.staticGroupMembers + player.groupChilds).toSet()
         return if (player.type == PlayerType.GROUP) children else children + player.playerId
