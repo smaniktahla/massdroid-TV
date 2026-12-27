@@ -317,6 +317,8 @@ fun TvMiniPlayer(
         }
         val canAdd = !additions.isNullOrEmpty()
         val canRemove = viewModel.syncMembersToRemove(players, queueId, target.playerId).isNotEmpty()
+        val canRemoveFromGroup = !canRemove && queue?.currentItem?.queueItemId != null &&
+            viewModel.groupRemainderAfterRemoval(players, queueId, target.playerId) != null
         val queueUnchanged = sourceQueueId == queueId
         val trackId = queue?.currentItem?.takeIf { it.duration > 0 }?.queueItemId
         val canRestart = !canAdd && additions == null && trackId != null &&
@@ -344,6 +346,8 @@ fun TvMiniPlayer(
                         Text("Updating playback…")
                     } else if (canRestart) {
                         Text("Both outputs will restart the track. Speaker delays may differ.")
+                    } else if (canRemoveFromGroup) {
+                        Text("This speaker is part of the playing group. Removing it restarts the track on the speakers that remain.")
                     } else if (additions == null) {
                         Text("This output can't sync with the current speaker.")
                     } else if (!canAdd) {
@@ -369,10 +373,22 @@ fun TvMiniPlayer(
                             modifier = Modifier.focusRequester(actionFocus),
                         ) { Text("Remove from playback") }
                     }
+                    if (canRemoveFromGroup) {
+                        val removeTrackId = queue?.currentItem?.queueItemId
+                        Button(
+                            onClick = {
+                                if (removeTrackId != null) {
+                                    runPlaybackAction { viewModel.removeAndRestart(queueId, target.playerId, removeTrackId) }
+                                }
+                            },
+                            enabled = !playbackActionInProgress && queueUnchanged,
+                            modifier = Modifier.focusRequester(actionFocus),
+                        ) { Text("Remove from playback (restarts track)") }
+                    }
                     Button(
                         onClick = { runPlaybackAction { viewModel.moveQueue(queueId, target.playerId) } },
                         enabled = !playbackActionInProgress && queueUnchanged,
-                        modifier = if (!canAdd && !canRestart && !canRemove) Modifier.focusRequester(actionFocus) else Modifier,
+                        modifier = if (!canAdd && !canRestart && !canRemove && !canRemoveFromGroup) Modifier.focusRequester(actionFocus) else Modifier,
                     ) { Text("Move playback here") }
                     Button(
                         onClick = {

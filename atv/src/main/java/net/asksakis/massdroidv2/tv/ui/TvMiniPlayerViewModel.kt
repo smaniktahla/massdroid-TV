@@ -30,6 +30,8 @@ import net.asksakis.massdroidv2.domain.model.PlayerType
 import net.asksakis.massdroidv2.playback.OfflinePlayPausePolicy
 import net.asksakis.massdroidv2.domain.model.skipAvailability
 import net.asksakis.massdroidv2.domain.player.QueueTransfer
+import net.asksakis.massdroidv2.domain.player.groupMembersAfterRemoval
+import net.asksakis.massdroidv2.domain.player.outputMembers
 import net.asksakis.massdroidv2.domain.player.userMessage
 import net.asksakis.massdroidv2.domain.repository.MusicRepository
 import net.asksakis.massdroidv2.domain.repository.PlayerRepository
@@ -170,11 +172,6 @@ class TvMiniPlayerViewModel @Inject constructor(
         else "Couldn't confirm that $targetName left. Check the speaker list."
     }
 
-    private fun outputMembers(player: Player): Set<String> {
-        val children = (player.staticGroupMembers + player.groupChilds).toSet()
-        return if (player.type == PlayerType.GROUP) children else children + player.playerId
-    }
-
     fun restartGroupMembers(players: List<Player>, sourceId: String, targetId: String): Set<String>? {
         val byId = players.associateBy { it.playerId }
         val source = byId[sourceId]?.takeIf { it.available } ?: return null
@@ -209,29 +206,8 @@ class TvMiniPlayerViewModel @Inject constructor(
                 it.available && it.type == PlayerType.GROUP && it.playerId != sourceId &&
                     it.state == PlaybackState.IDLE && outputMembers(it) == members
             }
-            val destination = existingGroup ?: run {
-                var provider = playerRepository.getGroupCapableProviders().firstOrNull {
-                    it.domain == "universal_group"
-                }
-                if (provider == null) {
-                    wsClient.sendCommand("config/providers/save", buildJsonObject {
-                        put("provider_domain", "universal_group")
-                        put("values", buildJsonObject {})
-                    }, retryAfterTimeout = false)
-                    provider = playerRepository.getGroupCapableProviders().firstOrNull {
-                        it.domain == "universal_group"
-                    }
-                }
-                val providerId = provider?.instanceId ?: return "Music Assistant couldn't enable shared playback."
-                val name = "${source.displayName} + ${target.displayName}"
-                val before = playerRepository.players.value.map { it.playerId }.toSet()
-                playerRepository.createGroupPlayer(providerId, name, members.toList())
-                withTimeoutOrNull(8_000) {
-                    playerRepository.players.first { updated ->
-                        updated.any { it.playerId !in before && it.provider == providerId && outputMembers(it) == members }
-                    }.first { it.playerId !in before && it.provider == providerId && outputMembers(it) == members }
-                } ?: return "Music Assistant didn't confirm the new playback group."
-            }
+            val destination = existingGroup
+                ?: createGroup(members, "${source.displayName} + ${target.displayName}")
             destinationId = destination.playerId
             val latest = queueState.value
             if (latest?.queueId != sourceId || latest.currentItem?.queueItemId != trackId) {
@@ -252,11 +228,89 @@ class TvMiniPlayerViewModel @Inject constructor(
             return "Restarted the current track on ${destination.displayName}"
         } catch (cancelled: CancellationException) {
             throw cancelled
+        } catch (refused: SharedPlaybackException) {
+            return refused.message ?: "Couldn't prepare shared playback."
         } catch (error: Exception) {
             Log.w(TAG, "Couldn't restart playback on the shared group", error)
             return if (queueMoved) "Queue moved to the group. Press Play if it hasn't started."
             else if (destinationId != null) "Couldn't confirm the queue move. Check the source and group."
             else "Couldn't prepare shared playback. Check the speakers and Music Assistant permissions."
+        }
+    }
+
+    /** A group player of exactly [members]: enables Music Assistant's group provider if needed and waits for it to appear. */
+    private suspend fun createGroup(members: Set<String>, name: String): Player {
+        var provider = playerRepository.getGroupCapableProviders().firstOrNull { it.domain == "universal_group" }
+        if (provider == null) {
+            wsClient.sendCommand("config/providers/save", buildJsonObject {
+                put("provider_domain", "universal_group")
+                put("values", buildJsonObject {})
+            }, retryAfterTimeout = false)
+            provider = playerRepository.getGroupCapableProviders().firstOrNull { it.domain == "universal_group" }
+        }
+        val providerId = provider?.instanceId ?: throw SharedPlaybackException("Music Assistant couldn't enable shared playback.")
+        val before = playerRepository.players.value.map { it.playerId }.toSet()
+        playerRepository.createGroupPlayer(providerId, name, members.toList())
+        return withTimeoutOrNull(8_000) {
+            playerRepository.players.first { updated ->
+                updated.any { it.playerId !in before && it.provider == providerId && outputMembers(it) == members }
+            }.first { it.playerId !in before && it.provider == providerId && outputMembers(it) == members }
+        } ?: throw SharedPlaybackException("Music Assistant didn't confirm the new playback group.")
+    }
+
+    /** Whether the speaker [targetId] can leave the group that is playing, and who would remain (null: not applicable). */
+    fun groupRemainderAfterRemoval(players: List<Player>, sourceId: String, targetId: String): Set<String>? =
+        groupMembersAfterRemoval(players, sourceId, targetId)
+
+    /**
+     * Removes a speaker from group playback. A group's members are permanent in Music Assistant, so this plays the
+     * current track on the speakers that remain instead: the single speaker left, an existing idle group with exactly
+     * those speakers, or a new group made of them.
+     */
+    suspend fun removeAndRestart(sourceId: String, targetId: String, trackId: String): String {
+        val queue = queueState.value
+        if (queue?.queueId != sourceId || queue.currentItem?.queueItemId != trackId) {
+            return "The current track changed. Open Speakers and try again."
+        }
+        val current = playerRepository.players.value
+        val remaining = groupMembersAfterRemoval(current, sourceId, targetId)
+            ?: return "That speaker can't be removed from this playback right now."
+        val removedName = current.first { it.playerId == targetId }.displayName
+        var queueMoved = false
+        try {
+            val destination = if (remaining.size == 1) {
+                current.first { it.playerId == remaining.first() }
+            } else {
+                current.firstOrNull {
+                    it.available && it.type == PlayerType.GROUP && it.playerId != sourceId &&
+                        it.state == PlaybackState.IDLE && outputMembers(it) == remaining
+                } ?: createGroup(remaining, remaining.mapNotNull { id -> current.firstOrNull { it.playerId == id }?.displayName }.joinToString(" + "))
+            }
+            val latest = queueState.value
+            if (latest?.queueId != sourceId || latest.currentItem?.queueItemId != trackId) {
+                return "The current track changed. Open Speakers and try again."
+            }
+            wsClient.sendCommand(
+                MaCommands.PlayerQueues.TRANSFER,
+                TransferQueueArgs(sourceQueueId = sourceId, targetQueueId = destination.playerId, autoPlay = false).toJson(),
+                retryAfterTimeout = false,
+            )
+            queueMoved = true
+            playerRepository.selectPlayer(destination.playerId)
+            wsClient.sendCommand(MaCommands.PlayerQueues.PLAY_INDEX, buildJsonObject {
+                put("queue_id", destination.playerId)
+                put("index", trackId)
+                put("seek_position", 0)
+            }, retryAfterTimeout = false)
+            return "Removed $removedName. Restarted the track on ${destination.displayName}"
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (refused: SharedPlaybackException) {
+            return refused.message ?: "Couldn't prepare the remaining speakers."
+        } catch (error: Exception) {
+            Log.w(TAG, "Couldn't remove the speaker from group playback", error)
+            return if (queueMoved) "Playback moved. Press Play if it hasn't started."
+            else "Couldn't remove $removedName. Check the speaker list."
         }
     }
 
@@ -345,3 +399,6 @@ class TvMiniPlayerViewModel @Inject constructor(
         viewModelScope.launch { runCatching { playerRepository.next(id) } }
     }
 }
+
+/** A step of shared playback failed in a way the user can be told about in one sentence. */
+private class SharedPlaybackException(message: String) : Exception(message)

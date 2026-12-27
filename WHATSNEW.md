@@ -1,5 +1,5 @@
 ### Added
-- Android TV: the Speakers dialog has Remove from playback for a speaker you added to the current playback.
+- Android TV: the Speakers dialog has Remove from playback for a speaker that is part of the playing group; the track restarts on the speakers that remain.
 - Search: a Library chip searches only your own library until you turn it off.
 - Android Automotive: the car settings have an About section with the app version and the privacy policy.
 
