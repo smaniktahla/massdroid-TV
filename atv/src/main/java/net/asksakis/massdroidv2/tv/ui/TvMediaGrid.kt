@@ -58,8 +58,8 @@ import net.asksakis.massdroidv2.domain.model.SortOption
 
 /** Overscan-safe inset of the grid screens, the 56 dp the other TV screens use. */
 val TV_GRID_EDGE = 56.dp
-private const val GRID_COLUMNS = 6
-private val GRID_SPACING = 20.dp
+internal const val GRID_COLUMNS = 6
+internal val GRID_SPACING = 20.dp
 
 /**
  * The title row is as tall as the Sort button whether or not the screen has one, so the grid
