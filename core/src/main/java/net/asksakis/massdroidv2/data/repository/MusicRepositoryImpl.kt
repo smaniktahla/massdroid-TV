@@ -1,5 +1,6 @@
 package net.asksakis.massdroidv2.data.repository
 
+import net.asksakis.massdroidv2.domain.search.providerItemKey
 import android.util.Log
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -117,6 +118,7 @@ class MusicRepositoryImpl @Inject constructor(
          * and only pushes the failure further away from the listener.
          */
         private const val SEARCH_TIMEOUT_MS = 12_000L
+        private const val ADD_TO_LIBRARY_TIMEOUT_MS = 180_000L
 
         /** The provider instance id of the server's own library. */
         private const val LIBRARY_PROVIDER = "library"
@@ -802,10 +804,29 @@ class MusicRepositoryImpl @Inject constructor(
     }
 
     override suspend fun addToLibrary(uri: String) {
+        // Adding an album or artist makes the server fetch and store everything under it, which
+        // takes far longer than the usual 30 s. A resend could add it twice, so none is made.
         wsClient.sendCommand(
             MaCommands.Music.LIBRARY_ADD_ITEM,
-            FavoriteAddArgs(item = uri)
+            FavoriteAddArgs(item = uri),
+            timeoutMs = ADD_TO_LIBRARY_TIMEOUT_MS,
+            retryAfterTimeout = false
         )
+    }
+
+    override suspend fun isInLibrary(mediaType: MediaType, name: String, uri: String): Boolean {
+        val (instance, id) = providerItemKey(uri) ?: return uri.startsWith("library://")
+        val command = when (mediaType) {
+            MediaType.ARTIST -> MaCommands.Music.ARTISTS_LIBRARY_ITEMS
+            MediaType.ALBUM -> MaCommands.Music.ALBUMS_LIBRARY_ITEMS
+            MediaType.TRACK -> MaCommands.Music.TRACKS_LIBRARY_ITEMS
+            MediaType.PLAYLIST -> MaCommands.Music.PLAYLISTS_LIBRARY_ITEMS
+            else -> return false
+        }
+        val result = wsClient.sendCommand(command, LibraryItemsArgs(name, 50, 0, null, false, null, null))
+        return parseMediaItems(result).any { item ->
+            item.providerMappings.any { it.providerInstance == instance && it.itemId == id }
+        }
     }
 
     override suspend fun setAutoplayEnabled(queueId: String, enabled: Boolean) {

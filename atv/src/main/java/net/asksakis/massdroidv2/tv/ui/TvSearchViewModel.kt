@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import net.asksakis.massdroidv2.data.provider.ProviderManifestCache
+import net.asksakis.massdroidv2.domain.model.MediaType
 import net.asksakis.massdroidv2.domain.search.isInLibrary
 import net.asksakis.massdroidv2.domain.search.sourceLabel
 import kotlinx.coroutines.launch
@@ -61,15 +62,36 @@ class TvSearchViewModel @Inject constructor(
     fun sourceOf(uri: String, providerDomains: List<String>): String? =
         sourceLabel(uri, providerDomains) { providers.getName(it) }
 
-    /** Add a streaming result to the library of the service it came from. */
-    fun addToLibrary(uri: String, name: String) {
+    /** Which result is being added right now, if any. The dialog shows it and disables its button. */
+    private val _adding = MutableStateFlow<String?>(null)
+    val adding: StateFlow<String?> = _adding.asStateFlow()
+
+    /**
+     * Add a streaming result to the library of the service it came from.
+     *
+     * The server can take a minute or more for an album or artist and sometimes answers with an
+     * error or not at all after it has in fact done the work, so a failure is checked against the
+     * library before it is reported.
+     */
+    fun addToLibrary(uri: String, name: String, mediaType: MediaType) {
+        if (_adding.value != null) return
+        _adding.value = uri
         viewModelScope.launch {
-            runCatching { musicRepository.addToLibrary(uri) }
-                .onSuccess {
-                    _added.update { it + uri }
-                    _notice.value = "Added “$name” to your library"
-                }
-                .onFailure { _notice.value = "Couldn't add “$name”: ${it.message ?: "the server refused"}" }
+            val started = System.currentTimeMillis()
+            var failure: Throwable? = null
+            try {
+                musicRepository.addToLibrary(uri)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                failure = e
+            }
+            val done = failure == null || runCatching { musicRepository.isInLibrary(mediaType, name, uri) }.getOrDefault(false)
+            android.util.Log.i("TvSearch", "add $uri: ${if (done) "ok" else "failed"} after ${System.currentTimeMillis() - started} ms (${failure?.message})")
+            if (done) _added.update { it + uri }
+            _notice.value = if (done) "Added “$name” to your library"
+            else "Couldn't add “$name”: ${failure?.message ?: "the server refused"}"
+            _adding.value = null
         }
     }
 

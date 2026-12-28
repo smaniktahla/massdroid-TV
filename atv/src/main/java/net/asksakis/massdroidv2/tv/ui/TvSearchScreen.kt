@@ -40,7 +40,7 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 
 /** A result the user long-pressed: what to call it and where it came from. */
-private data class Hit(val uri: String, val name: String, val kind: String, val source: String?)
+private data class Hit(val uri: String, val name: String, val kind: String, val source: String?, val type: net.asksakis.massdroidv2.domain.model.MediaType)
 
 /** Search across the whole library: type a name, get artists, albums, tracks and playlists. */
 @Composable
@@ -53,6 +53,7 @@ fun TvSearchScreen(
     val answered = session.resultsQuery.isNotEmpty() && session.resultsQuery == session.query
     val searchFocus = remember { FocusRequester() }
     val added by viewModel.added.collectAsStateWithLifecycle()
+    val adding by viewModel.adding.collectAsStateWithLifecycle()
     @Suppress("UNUSED_VARIABLE") val namesLoaded by viewModel.namesLoaded.collectAsStateWithLifecycle()
     val notice by viewModel.notice.collectAsStateWithLifecycle()
     var hit by remember { mutableStateOf<Hit?>(null) }
@@ -67,7 +68,7 @@ fun TvSearchScreen(
     fun src(uri: String, domains: List<String>): String? =
         if (viewModel.inLibrary(uri)) null else viewModel.sourceOf(uri, domains)
     fun open(uri: String, name: String, kind: String, domains: List<String>) {
-        hit = Hit(uri, name, kind, viewModel.sourceOf(uri, domains))
+        hit = Hit(uri, name, kind, viewModel.sourceOf(uri, domains), net.asksakis.massdroidv2.domain.model.MediaType.fromApi(kind) ?: net.asksakis.massdroidv2.domain.model.MediaType.TRACK)
     }
     LaunchedEffect(Unit) { runCatching { searchFocus.requestFocus() } }
 
@@ -156,6 +157,7 @@ fun TvSearchScreen(
     }
     hit?.let { h ->
         val owned = viewModel.inLibrary(h.uri) || h.uri in added
+        val busy = adding == h.uri
         val addFocus = remember { FocusRequester() }
         LaunchedEffect(h.uri) { runCatching { addFocus.requestFocus() } }
         Dialog(onDismissRequest = { hit = null }) {
@@ -167,6 +169,7 @@ fun TvSearchScreen(
                     Text(h.name, style = MaterialTheme.typography.titleMedium)
                     Text(
                         when {
+                            busy -> "Adding to your library… an album or artist can take a minute or two. You can close this and keep browsing; a message appears when it's done."
                             owned -> "This ${h.kind} is in your library."
                             h.source != null -> "This ${h.kind} is on ${h.source}, not in your library yet."
                             else -> "This ${h.kind} is not in your library yet."
@@ -174,9 +177,15 @@ fun TvSearchScreen(
                     )
                     if (!owned) {
                         Button(
-                            onClick = { viewModel.addToLibrary(h.uri, h.name); hit = null },
+                            onClick = { viewModel.addToLibrary(h.uri, h.name, h.type) },
+                            enabled = !busy,
                             modifier = Modifier.focusRequester(addFocus),
-                        ) { Text(if (h.source != null) "Add to my ${h.source} library" else "Add to library") }
+                        ) {
+                            Text(
+                                if (busy) "Adding…"
+                                else if (h.source != null) "Add to my ${h.source} library" else "Add to library"
+                            )
+                        }
                     }
                     Button(
                         onClick = { hit = null },

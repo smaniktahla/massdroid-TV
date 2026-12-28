@@ -26,3 +26,14 @@ fun sourceLabel(uri: String, providerDomains: List<String>, nameOf: (String) -> 
     val candidates = providerDomains + listOfNotNull(providerInstanceOf(uri))
     return candidates.firstNotNullOfOrNull(nameOf)
 }
+
+/**
+ * The provider instance and the item id inside a provider uri
+ * (`ytmusic--abc://album/MPREb_1` gives `ytmusic--abc` and `MPREb_1`), or null for a library uri.
+ * A library item lists the provider items it was made from, so this is how to ask "is it in yet".
+ */
+fun providerItemKey(uri: String): Pair<String, String>? {
+    val instance = providerInstanceOf(uri) ?: return null
+    val id = uri.substringAfter("://").substringAfter('/', "")
+    return if (id.isEmpty()) null else instance to id
+}

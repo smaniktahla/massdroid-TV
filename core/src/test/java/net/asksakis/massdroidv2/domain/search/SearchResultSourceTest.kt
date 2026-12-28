@@ -37,4 +37,10 @@ class SearchResultSourceTest {
     @Test fun unknownProviderGivesNull() {
         assertNull(sourceLabel("mystery--1://album/1", listOf("mystery"), nameOf))
     }
+
+    @Test fun providerItemKeySplitsInstanceAndId() {
+        assertEquals("ytmusic--x" to "MPREb_1", providerItemKey("ytmusic--x://album/MPREb_1"))
+        assertNull(providerItemKey("library://album/9"))
+        assertNull(providerItemKey("ytmusic--x://album/"))
+    }
 }
