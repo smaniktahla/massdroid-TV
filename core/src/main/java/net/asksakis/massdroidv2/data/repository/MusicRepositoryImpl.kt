@@ -27,6 +27,8 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
+private const val MAX_CATALOGUES = 3
+
 class MusicRepositoryImpl @Inject constructor(
     private val wsClient: MaWebSocketClient,
     private val imageResolver: net.asksakis.massdroidv2.data.image.ImageUrlResolver,
@@ -317,29 +319,37 @@ class MusicRepositoryImpl @Inject constructor(
         if (!provider.equals("library", ignoreCase = true) && !provider.equals("builtin", ignoreCase = true)) {
             return getArtistAlbums(itemId, provider)
         }
-        // A library artist: artist_albums(library) returns only in-library albums (often none on
-        // MA 2.9+). Resolve the default provider mapping the way the MA web UI does - dedupe by
-        // provider instance, drop unavailable / library / builtin, sort by provider for a stable
-        // default - then query that provider's discography.
-        val raw = wsClient.sendCommand(
-            MaCommands.Music.ARTISTS_GET,
-            ItemRefLazyArgs(itemId = itemId, provider = provider, lazy = false)
-        ) ?: return emptyList()
+        // A library artist. artist_albums(library) lists the albums the library holds. It is the only answer for an
+        // artist made of local files, which has no catalogue, and Music Assistant 2.11 fills it in again. The
+        // provider catalogues (what the MA web UI shows) add albums the library does not hold, so merge both.
+        val inLibrary = runCatching { getArtistAlbums(itemId, provider) }.getOrDefault(emptyList())
+        return mergeArtistAlbums(providerCatalogues(itemId, provider), inLibrary)
+    }
+
+    /** The discographies of the streaming providers this library artist is linked to, fullest sources first. */
+    private suspend fun providerCatalogues(itemId: String, provider: String): List<List<Album>> {
+        val raw = runCatching {
+            wsClient.sendCommand(MaCommands.Music.ARTISTS_GET, ItemRefLazyArgs(itemId = itemId, provider = provider, lazy = false))
+        }.getOrNull() ?: return emptyList()
         val server = try {
             json.decodeFromJsonElement<ServerMediaItem>(raw)
         } catch (_: Exception) {
             return emptyList()
         }
-        val mapping = server.providerMappings
+        val mappings = server.providerMappings
             .filter {
                 it.available && it.itemId.isNotBlank() &&
                     !it.providerDomain.equals("library", ignoreCase = true) &&
                     !it.providerDomain.equals("builtin", ignoreCase = true)
             }
             .distinctBy { it.providerInstance.ifEmpty { it.providerDomain } }
-            .minByOrNull { it.providerInstance.ifEmpty { it.providerDomain } }
-            ?: return emptyList()
-        return getArtistAlbums(mapping.itemId, mapping.providerInstance.ifEmpty { mapping.providerDomain })
+            // Local-file sources have no catalogue to ask for, so the streaming ones go first.
+            .sortedWith(compareBy({ it.providerDomain.startsWith("filesystem", ignoreCase = true) }, { it.providerInstance.ifEmpty { it.providerDomain } }))
+            .take(MAX_CATALOGUES)
+        return mappings.map { mapping ->
+            runCatching { getArtistAlbums(mapping.itemId, mapping.providerInstance.ifEmpty { mapping.providerDomain }) }
+                .getOrDefault(emptyList())
+        }
     }
 
     override suspend fun getArtistTracks(itemId: String, provider: String): List<Track> {

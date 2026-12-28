@@ -10,6 +10,7 @@
 - The home screen widget uses less battery when the music changes quickly.
 
 ### Fixed
+- Android TV: an artist whose music is local files shows its albums instead of No albums.
 - Search is more reliable with slower streaming services such as Spotify: a slow answer gets one more try before No results shows. (#76)
 - Scrolling the queue back to the top no longer closes it.
 - Android Automotive: the car shows a Sign in button when no account is signed in, and signing out clears the car's lists and the playing track at once.
