@@ -32,6 +32,7 @@ import net.asksakis.massdroidv2.domain.model.skipAvailability
 import net.asksakis.massdroidv2.domain.player.QueueTransfer
 import net.asksakis.massdroidv2.domain.player.groupMembersAfterRemoval
 import net.asksakis.massdroidv2.domain.player.outputMembers
+import net.asksakis.massdroidv2.domain.player.playbackFraction
 import net.asksakis.massdroidv2.domain.player.userMessage
 import net.asksakis.massdroidv2.domain.repository.MusicRepository
 import net.asksakis.massdroidv2.domain.repository.PlayerRepository
@@ -357,6 +358,14 @@ class TvMiniPlayerViewModel @Inject constructor(
     val volumeShown: StateFlow<Boolean> = combine(selectedPlayer, localPlayerId) { player, localId ->
         volumeKeyTarget(player, localId) is VolumeKeyTarget.RemotePlayer
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    /** How far into the current track playback is (0 to 1), for the thin line along the bottom of the bar. */
+    val progress: StateFlow<Float> = kotlinx.coroutines.flow.combine(
+        playerRepository.playbackPosition,
+        playerRepository.selectedPlayer,
+    ) { position, player ->
+        playbackFraction(position?.position, player?.currentMedia?.duration)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0f)
 
     val canPrevious: StateFlow<Boolean> = playerRepository.queueState
         .map { it.skipAvailability().previous }
