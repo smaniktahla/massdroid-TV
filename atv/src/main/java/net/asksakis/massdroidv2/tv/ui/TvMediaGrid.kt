@@ -134,9 +134,11 @@ fun TvMediaCard(
     circular: Boolean = false,
     placeholder: ImageVector = Icons.Filled.MusicNote,
     titleMaxLines: Int = 1,
+    source: String? = null,
+    onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit
 ) {
-    Card(onClick = onClick, modifier = modifier.fillMaxWidth().pointerClick(onClick = onClick)) {
+    Card(onClick = onClick, onLongClick = onLongClick, modifier = modifier.fillMaxWidth().pointerClick(onClick = onClick)) {
         Column {
             val imageModifier = Modifier.fillMaxWidth().aspectRatio(1f)
             if (imageUrl == null) {
@@ -170,6 +172,16 @@ fun TvMediaCard(
                         subtitle,
                         style = MaterialTheme.typography.bodySmall,
                         color = LocalContentColor.current.copy(alpha = 0.7f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                // Where a result that is not in the library comes from, on its own line so it is never cut off.
+                if (!source.isNullOrBlank()) {
+                    Text(
+                        source,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )

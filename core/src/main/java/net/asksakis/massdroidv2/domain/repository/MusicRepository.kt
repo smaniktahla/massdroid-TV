@@ -227,6 +227,12 @@ interface MusicRepository {
     suspend fun undoServerDislike(uri: String, wasFavorite: Boolean)
     suspend fun removeFromLibrary(mediaType: MediaType, uri: String, itemId: String)
     suspend fun addToLibrary(uri: String)
+
+    /**
+     * Whether the library already holds the provider item [uri] (found by [name]). Used after an
+     * add that timed out or failed, because the server often finishes it anyway.
+     */
+    suspend fun isInLibrary(mediaType: MediaType, name: String, uri: String): Boolean
     suspend fun setAutoplayEnabled(queueId: String, enabled: Boolean)
 
     /**
