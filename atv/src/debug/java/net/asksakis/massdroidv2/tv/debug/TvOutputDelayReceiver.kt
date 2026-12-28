@@ -18,10 +18,19 @@ import javax.inject.Inject
 /**
  * Debug-only entry point for setting the TV's Output delay from adb — the same value the
  * Settings screen's slider sets via `TvSettingsViewModel.setOutputDelay`: a manual acoustic
- * route calibration, 0 to [SettingsRepository.MANUAL_OUTPUT_DELAY_MAX_MS] ms. It is reported
- * to Music Assistant as the Sendspin `static_delay_ms` on the next `client/state`
- * (SendspinManager.sendCurrentState skips reporting only for the built-in speaker route,
- * which the TV's eARC/HDMI output never is — a TV box has no built-in speaker).
+ * route calibration, 0 to [SettingsRepository.MANUAL_OUTPUT_DELAY_MAX_MS] ms.
+ *
+ * This is a purely local, on-device setting — it is never round-tripped through Music
+ * Assistant's player config. MA only exposes a `sendspin_static_delay` config entry for a
+ * player whose client declares `set_output_delay`/`set_static_delay` as a supported command
+ * (checked server-side: `SendspinPlayer.supports_static_delay`); `SENDSPIN_PLAYER_COMMANDS`
+ * in SendspinModels.kt deliberately does not offer it ("owner decision, 2026-10-24"). The
+ * value instead flows: this receiver -> SettingsRepository.setAcousticRouteCalibration ->
+ * SendspinAudioController's reactive collector on `acousticRouteCalibrations` ->
+ * SendspinManager.setRouteAcousticExtraUs -> the playback engine's own scheduling
+ * (`routeAcousticExtraUs`/`staticDelayUs` in SendspinPlaybackEngine) — confirmed end to end
+ * against a real device via `SendspinManager.acousticExtraMs()` reading back the applied
+ * value, and via the actual measured playback skew changing accordingly.
  *
  * Driving the Settings screen's slider with a TV remote to script a sync measurement loop
  * is not practical; this runs the exact same [SettingsRepository] calls the UI uses, so
@@ -44,6 +53,7 @@ class TvOutputDelayReceiver : BroadcastReceiver() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     override fun onReceive(context: Context, intent: Intent) {
+        Log.i(TAG, "onReceive: action=${intent.action}")
         if (intent.action != ACTION_SET_OUTPUT_DELAY) {
             Log.w(TAG, "unknown action ${intent.action}")
             return
