@@ -142,6 +142,7 @@ fun TvMiniPlayer(
     val volumeShown by viewModel.volumeShown.collectAsStateWithLifecycle()
     val canPrevious by viewModel.canPrevious.collectAsStateWithLifecycle()
     val progress = viewModel.progress.collectAsStateWithLifecycle()
+    val trackTime = viewModel.trackTime.collectAsStateWithLifecycle()
     val canNext by viewModel.canNext.collectAsStateWithLifecycle()
     val playPauseButton by viewModel.playPauseButton.collectAsStateWithLifecycle()
     val barLastIndex = if (volumeShown) TRANSPORT_BUTTON_COUNT else TRANSPORT_BUTTON_COUNT - VOLUME_BUTTON_COUNT
@@ -269,6 +270,7 @@ fun TvMiniPlayer(
         }
         MiniPlayerBar(
             progress = progress,
+            trackTime = trackTime,
             player = selected,
             playing = playPauseButton.shownPlaying,
             mediaFocus = mediaFocus,
@@ -410,6 +412,7 @@ fun TvMiniPlayer(
 @Composable
 private fun MiniPlayerBar(
     progress: androidx.compose.runtime.State<Float>,
+    trackTime: androidx.compose.runtime.State<net.asksakis.massdroidv2.domain.player.TrackTime?>,
     player: Player?,
     playing: Boolean,
     mediaFocus: FocusRequester,
@@ -500,6 +503,7 @@ private fun MiniPlayerBar(
             }
         }
         Spacer(Modifier.width(8.dp))
+        TrackTimePill(trackTime)
         val buttonModifier: (Int) -> Modifier = { index ->
             Modifier
                 .focusProperties { this.canFocus = canFocus }
@@ -552,6 +556,25 @@ private fun MiniPlayerBar(
             Modifier.align(Alignment.BottomCenter).padding(start = 22.dp, end = 22.dp, bottom = 2.dp)
         )
     }
+    }
+}
+
+/** "-2:14 / 3:52": time left and length. Not focusable, so the D-pad steps over it. Empty without a track length. */
+@Composable
+private fun TrackTimePill(time: androidx.compose.runtime.State<net.asksakis.massdroidv2.domain.player.TrackTime?>) {
+    val value = time.value ?: return
+    Box(
+        modifier = Modifier
+            .padding(end = 10.dp)
+            .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.14f), RoundedCornerShape(12.dp))
+            .padding(horizontal = 12.dp, vertical = 5.dp)
+    ) {
+        Text(
+            net.asksakis.massdroidv2.domain.player.formatTrackTime(value),
+            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1
+        )
     }
 }
 

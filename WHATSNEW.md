@@ -1,5 +1,5 @@
 ### Added
-- Android TV: the player bar shows a thin line along its bottom edge that fills as the song plays, so you can see the time left at a glance.
+- Android TV: the player bar shows a thin line along its bottom edge that fills as the song plays, and the time left and the track length (for example -2:14 / 3:52), so you can see how much is left at a glance.
 - Android TV: a Search button on the home screen and in Browse finds artists, albums, tracks and playlists across your whole library.
 - Android TV: the Speakers dialog has Remove from playback for a speaker that is part of the playing group; the track restarts on the speakers that remain.
 - Search: a Library chip searches only your own library until you turn it off.
