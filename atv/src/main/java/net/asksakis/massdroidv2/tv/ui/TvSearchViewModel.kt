@@ -29,6 +29,9 @@ class TvSearchViewModel @Inject constructor(
     fun updateQuery(query: String) = search.updateQuery(query)
     fun submit() = search.submitQuery()
 
+    /** Erase the whole search: the text and the results. */
+    fun clear() = search.reset()
+
     /** Same rule as the Browse screen: replace the queue of the selected speaker with this item. */
     fun play(uri: String) {
         viewModelScope.launch {

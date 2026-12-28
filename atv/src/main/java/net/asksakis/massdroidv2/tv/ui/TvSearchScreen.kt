@@ -1,7 +1,11 @@
 package net.asksakis.massdroidv2.tv.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.text.input.ImeAction
@@ -23,6 +28,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.tv.material3.Button
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
@@ -46,16 +52,29 @@ fun TvSearchScreen(
                 style = MaterialTheme.typography.headlineMedium,
                 modifier = Modifier.padding(start = TV_GRID_EDGE, top = 24.dp, bottom = 8.dp)
             )
-            Column(modifier = Modifier.padding(horizontal = TV_GRID_EDGE)) {
-                TvTextField(
-                    label = "Artist, album, track or playlist",
-                    value = session.query,
-                    keyboardType = KeyboardType.Text,
-                    imeAction = ImeAction.Search,
-                    onImeAction = viewModel::submit,
-                    focusRequester = searchFocus,
-                    onValueChange = viewModel::updateQuery
-                )
+            Row(
+                modifier = Modifier.padding(horizontal = TV_GRID_EDGE),
+                verticalAlignment = Alignment.Bottom,
+            ) {
+                Box(modifier = Modifier.weight(1f)) {
+                    TvTextField(
+                        label = "Artist, album, track or playlist",
+                        value = session.query,
+                        keyboardType = KeyboardType.Text,
+                        imeAction = ImeAction.Search,
+                        onImeAction = viewModel::submit,
+                        focusRequester = searchFocus,
+                        onValueChange = viewModel::updateQuery
+                    )
+                }
+                Spacer(Modifier.width(16.dp))
+                Button(
+                    onClick = {
+                        viewModel.clear()
+                        runCatching { searchFocus.requestFocus() }
+                    },
+                    enabled = session.query.isNotEmpty(),
+                ) { Text("Clear") }
             }
             when {
                 session.query.trim().length < 2 ->
