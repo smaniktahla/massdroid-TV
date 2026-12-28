@@ -141,6 +141,8 @@ fun TvMiniPlayer(
     val buttonFocus = remember { List(TRANSPORT_BUTTON_COUNT) { FocusRequester() } }
     val volumeShown by viewModel.volumeShown.collectAsStateWithLifecycle()
     val canPrevious by viewModel.canPrevious.collectAsStateWithLifecycle()
+    val progress = viewModel.progress.collectAsStateWithLifecycle()
+    val trackTime = viewModel.trackTime.collectAsStateWithLifecycle()
     val canNext by viewModel.canNext.collectAsStateWithLifecycle()
     val playPauseButton by viewModel.playPauseButton.collectAsStateWithLifecycle()
     val barLastIndex = if (volumeShown) TRANSPORT_BUTTON_COUNT else TRANSPORT_BUTTON_COUNT - VOLUME_BUTTON_COUNT
@@ -267,6 +269,8 @@ fun TvMiniPlayer(
             }
         }
         MiniPlayerBar(
+            progress = progress,
+            trackTime = trackTime,
             player = selected,
             playing = playPauseButton.shownPlaying,
             mediaFocus = mediaFocus,
@@ -407,6 +411,8 @@ fun TvMiniPlayer(
 /** The bar itself: the media surface on the left, the buttons on the right. */
 @Composable
 private fun MiniPlayerBar(
+    progress: androidx.compose.runtime.State<Float>,
+    trackTime: androidx.compose.runtime.State<net.asksakis.massdroidv2.domain.player.TrackTime?>,
     player: Player?,
     playing: Boolean,
     mediaFocus: FocusRequester,
@@ -424,13 +430,18 @@ private fun MiniPlayerBar(
     onVolumeUp: () -> Unit,
     onSwitchPlayer: () -> Unit
 ) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
+    // The Box carries the fill so the progress line can sit on the bar's bottom edge, over its padding.
+    Box(
         modifier = Modifier
             .fillMaxWidth()
             // A lighter fill than the screen, so the bar reads as a bar over the content and
             // not as an empty band at the bottom.
             .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(16.dp))
+    ) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
             .padding(6.dp)
     ) {
         // Pressed is pinned to the focused fill so OK never flashes the white inverseSurface
@@ -492,6 +503,7 @@ private fun MiniPlayerBar(
             }
         }
         Spacer(Modifier.width(8.dp))
+        TrackTimePill(trackTime)
         val buttonModifier: (Int) -> Modifier = { index ->
             Modifier
                 .focusProperties { this.canFocus = canFocus }
@@ -536,6 +548,51 @@ private fun MiniPlayerBar(
             Icon(Icons.Filled.Speaker, contentDescription = "Switch player")
         }
         Spacer(Modifier.width(6.dp))
+    }
+    // Only a track with a known length gets a line; a radio stream has nothing to measure.
+    if ((player?.currentMedia?.duration ?: 0.0) > 0.0) {
+        TrackProgressLine(
+            progress,
+            Modifier.align(Alignment.BottomCenter).padding(start = 22.dp, end = 22.dp, bottom = 2.dp)
+        )
+    }
+    }
+}
+
+/** "-2:14 / 3:52": time left and length. Not focusable, so the D-pad steps over it. Empty without a track length. */
+@Composable
+private fun TrackTimePill(time: androidx.compose.runtime.State<net.asksakis.massdroidv2.domain.player.TrackTime?>) {
+    val value = time.value ?: return
+    Box(
+        modifier = Modifier
+            .padding(end = 10.dp)
+            .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.14f), RoundedCornerShape(12.dp))
+            .padding(horizontal = 12.dp, vertical = 5.dp)
+    ) {
+        Text(
+            net.asksakis.massdroidv2.domain.player.formatTrackTime(value),
+            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1
+        )
+    }
+}
+
+/** A thin line showing how much of the track has played. It reads the position itself, so only it redraws as time passes. */
+@Composable
+private fun TrackProgressLine(progress: androidx.compose.runtime.State<Float>, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(3.dp)
+            .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.25f), RoundedCornerShape(2.dp))
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth(progress.value)
+                .height(3.dp)
+                .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(2.dp))
+        )
     }
 }
 
