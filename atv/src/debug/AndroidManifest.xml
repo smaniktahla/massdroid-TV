@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+        <!-- Debug-only: lets adb set the TV's Output delay (same value the Settings
+             screen's slider sets) without driving the UI with a remote control.
+             MUST be exported: `am broadcast` runs as the shell uid (2000), so an
+             unexported receiver silently never fires (the broadcast is enqueued
+             and then dropped). Safe because this whole manifest is the debug
+             source set and is absent from release builds. -->
+        <receiver
+            android:name="net.asksakis.massdroidv2.tv.debug.TvOutputDelayReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="net.asksakis.massdroidv2.debug.SET_OUTPUT_DELAY" />
+            </intent-filter>
+        </receiver>
+    </application>
+
+</manifest>
