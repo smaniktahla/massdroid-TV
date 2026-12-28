@@ -35,6 +35,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -86,6 +87,7 @@ fun TvHomeScreen(
     speakersAvailable: Boolean,
     onOpenArtist: (itemId: String, provider: String) -> Unit,
     onOpenBrowse: () -> Unit,
+    onOpenSearch: () -> Unit,
     viewModel: TvHomeViewModel = hiltViewModel()
 ) {
     val sections by viewModel.sections.collectAsStateWithLifecycle()
@@ -172,6 +174,13 @@ fun TvHomeScreen(
                     Text("Speakers")
                 }
                 Spacer(Modifier.weight(1f))
+                IconButton(
+                    onClick = onOpenSearch,
+                    modifier = focusModifierFor(SEARCH_BUTTON_KEY).pointerClick(onClick = onOpenSearch)
+                ) {
+                    Icon(Icons.Filled.Search, contentDescription = "Search")
+                }
+                Spacer(Modifier.width(8.dp))
                 // Remembered like a card, so Back from Browse or Settings lands on the button.
                 IconButton(
                     onClick = onOpenBrowse,
@@ -426,6 +435,7 @@ private const val FOCUS_RESTORE_TRIES = 25
 private const val RECENT_FAVORITE_TRACKS = "Recent Favorite Tracks"
 private const val SPEAKERS_BUTTON_KEY = "button:speakers"
 private const val BROWSE_BUTTON_KEY = "button:browse"
+private const val SEARCH_BUTTON_KEY = "search_button"
 private const val SETTINGS_BUTTON_KEY = "button:settings"
 private const val FOCUS_RESTORE_RETRY_MS = 60L
 

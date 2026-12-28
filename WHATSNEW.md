@@ -1,4 +1,5 @@
 ### Added
+- Android TV: a Search button on the home screen and in Browse finds artists, albums, tracks and playlists across your whole library.
 - Android TV: the Speakers dialog has Remove from playback for a speaker that is part of the playing group; the track restarts on the speakers that remain.
 - Search: a Library chip searches only your own library until you turn it off.
 - Android Automotive: the car settings have an About section with the app version and the privacy policy.
@@ -9,6 +10,7 @@
 - The home screen widget uses less battery when the music changes quickly.
 
 ### Fixed
+- Android TV: an artist whose music is local files shows its albums instead of No albums.
 - Search is more reliable with slower streaming services such as Spotify: a slow answer gets one more try before No results shows. (#76)
 - Scrolling the queue back to the top no longer closes it.
 - Android Automotive: the car shows a Sign in button when no account is signed in, and signing out clears the car's lists and the playing track at once.

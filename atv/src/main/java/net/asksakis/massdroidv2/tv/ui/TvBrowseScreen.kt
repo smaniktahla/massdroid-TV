@@ -35,6 +35,7 @@ import net.asksakis.massdroidv2.domain.model.sortOptionsFor
 fun TvBrowseScreen(
     onOpenArtist: (itemId: String, provider: String) -> Unit,
     onOpenFolders: () -> Unit,
+    onOpenSearch: () -> Unit,
     viewModel: TvBrowseViewModel = hiltViewModel()
 ) {
     val category by viewModel.category.collectAsStateWithLifecycle()
@@ -97,6 +98,7 @@ fun TvBrowseScreen(
                 }
                 // Provider folder tree (RadioBrowser, ORF, Filesystem...), the MA UI "Browse".
                 // Not a flat category, so it opens its own drill-down screen.
+                CategoryChip("Search", selected = false, onClick = onOpenSearch)
                 CategoryChip(
                     "Folders",
                     selected = false,
