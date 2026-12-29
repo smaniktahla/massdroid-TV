@@ -1,5 +1,6 @@
 package net.asksakis.massdroidv2.data.repository
 
+import net.asksakis.massdroidv2.domain.player.playersToStop
 import android.os.SystemClock
 import android.util.Log
 import androidx.annotation.VisibleForTesting
@@ -1723,6 +1724,18 @@ class PlayerRepositoryImpl @Inject constructor(
             return
         }
         playerCmd("pause", playerId, transport = nextTransport(playerId, pauses = true))
+    }
+
+    override suspend fun stopAll(): Int {
+        val active = playersToStop(_players.value)
+        _playbackIntent.tryEmit(PlaybackIntent(willPlay = false, cause = PlaybackIntentCause.LISTENER))
+        active.forEach { player ->
+            // One refusal must not leave the others playing.
+            runCatching { playerCmd("stop", player.playerId) }
+                .onFailure { Log.w(TAG, "stop failed for ${player.playerId}: ${it.message}") }
+        }
+        Log.i(TAG, "stopAll: told ${active.size} players to stop")
+        return active.size
     }
 
     /**
