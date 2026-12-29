@@ -395,6 +395,11 @@ class TvMiniPlayerViewModel @Inject constructor(
         volumeKeyController.step(up = false)
     }
 
+    /** Stop everything that is playing, on every speaker, whatever is selected here. */
+    fun stopAll() {
+        viewModelScope.launch { runCatching { playerRepository.stopAll() } }
+    }
+
     fun playPause() {
         val id = selectedPlayer.value?.playerId ?: return
         // An offline pause is a pause whatever MA last reported, which the toggle would read.

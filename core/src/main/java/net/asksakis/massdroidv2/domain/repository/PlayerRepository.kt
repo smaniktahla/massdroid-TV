@@ -181,6 +181,12 @@ interface PlayerRepository {
      */
     suspend fun pauseConfirmed(playerId: String, cause: PlaybackIntentCause = PlaybackIntentCause.LISTENER)
     suspend fun playPause(playerId: String)
+
+    /**
+     * Stops every player that is playing or paused, on every speaker and group, not just the selected
+     * one. The queues stay as they are. Returns how many players were told to stop.
+     */
+    suspend fun stopAll(): Int
     fun notifyPlaybackIntent(willPlay: Boolean)
 
     /**
